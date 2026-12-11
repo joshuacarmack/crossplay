@@ -1,6 +1,7 @@
 #include "HttpDownloader.h"
 
 #include <Arduino.h>
+#include <HalMemory.h>
 #include <Logging.h>
 #include <ResumableFetch.h>
 #include <WiFi.h>
@@ -186,6 +187,26 @@ HttpDownloader::DownloadError runGetSecure(const std::string& url, const std::st
 }  // namespace
 
 int HttpDownloader::lastStatus() { return g_lastStatus; }
+
+bool HttpDownloader::roomForTransfer(const char* tag) {
+  const HalMemory::HeapStats internal = HalMemory::getInternalHeap();
+  const HalMemory::HeapStats psram = HalMemory::getPsramHeap();
+  if (psram.totalBytes == 0) {
+    // No PSRAM: upstream's check, unchanged.
+    if (internal.freeBytes >= MIN_TLS_FREE_HEAP && internal.largestBlockBytes >= MIN_TLS_MAX_ALLOC) return true;
+    LOG_ERR(tag, "Low heap for transfer (%u free, %u max block)", static_cast<unsigned>(internal.freeBytes),
+            static_cast<unsigned>(internal.largestBlockBytes));
+    return false;
+  }
+  if (psram.freeBytes >= MIN_TLS_FREE_HEAP && psram.largestBlockBytes >= MIN_TLS_MAX_ALLOC &&
+      internal.freeBytes >= MIN_TLS_INTERNAL_FREE && internal.largestBlockBytes >= MIN_TLS_INTERNAL_BLOCK) {
+    return true;
+  }
+  LOG_ERR(tag, "Low heap for transfer (internal %u free, %u max block; psram %u free, %u max block)",
+          static_cast<unsigned>(internal.freeBytes), static_cast<unsigned>(internal.largestBlockBytes),
+          static_cast<unsigned>(psram.freeBytes), static_cast<unsigned>(psram.largestBlockBytes));
+  return false;
+}
 
 bool HttpDownloader::fetchUrl(const std::string& url, std::string& outContent, const std::string& username,
                               const std::string& password) {

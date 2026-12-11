@@ -34,6 +34,26 @@ class HttpDownloader {
   static constexpr uint32_t MIN_TLS_FREE_HEAP = 40000;
   static constexpr uint32_t MIN_TLS_MAX_ALLOC = 20000;
 
+  // fork-local seam: on a board with PSRAM, the floors above are read against
+  // PSRAM, where malloc puts every block over 4KB (the record buffer among
+  // them), and internal RAM only has to hold these: the small blocks a
+  // handshake makes and what Wi-Fi and lwIP take while the transfer runs.
+  //
+  // Measured on an X4 Pro over plain http only (issue #371): two OPDS books,
+  // 0.77MB and 3.3MB, started from about 30KB internal free and bottomed out
+  // at 12668 free with a 7156-byte largest block, so a transfer takes ~18KB of
+  // internal RAM. No https book download has been measured: on this board
+  // wolfSSL is not routed to PSRAM (that is Picco only), so its handshake
+  // blocks come from internal RAM too, and 20000 may be too low for it.
+  static constexpr uint32_t MIN_TLS_INTERNAL_FREE = 20000;
+  static constexpr uint32_t MIN_TLS_INTERNAL_BLOCK = 8192;
+
+  // Whether there is heap to start a transfer now; logs the numbers under
+  // `tag` when there is not. Without PSRAM this is exactly the check above
+  // against ESP.getFreeHeap()/getMaxAllocHeap(), which count internal RAM
+  // only: on a PSRAM board that refused every download with megabytes free.
+  static bool roomForTransfer(const char* tag);
+
   using Header = std::pair<std::string, std::string>;
 
   /**

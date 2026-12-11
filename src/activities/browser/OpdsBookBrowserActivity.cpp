@@ -945,7 +945,7 @@ void OpdsBookBrowserActivity::loadDetailCover(const std::string& docUrl, const s
   std::string tmp = "/.crosspoint/opds_cover";
   tmp += isPng ? ".png" : ".jpg";
 
-  if (ESP.getFreeHeap() < HttpDownloader::MIN_TLS_FREE_HEAP) {
+  if (!HttpDownloader::roomForTransfer("OPDS")) {
     LOG_INF("OPDS", "Skipping cover: low heap");
     return;
   }
